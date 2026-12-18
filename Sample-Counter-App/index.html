@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172033">
+  <meta name="description" content="A simple tap counter that saves your count.">
+  <title>Tap Counter</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="app">
+    <header>
+      <p class="eyebrow">YOUR FIRST MINI APP</p>
+      <h1>Tap Counter</h1>
+      <p class="subtitle">A simple counter that remembers your number.</p>
+    </header>
+
+    <section class="counter-card" aria-label="Counter">
+      <p class="count-label">CURRENT COUNT</p>
+      <output id="count" aria-live="polite">0</output>
+      <div class="controls">
+        <button id="minus" class="secondary" type="button" aria-label="Decrease count">−</button>
+        <button id="plus" class="primary" type="button">+ Add</button>
+      </div>
+      <button id="reset" class="reset" type="button">Reset counter</button>
+    </section>
+
+    <p class="saved-note"><span class="status-dot"></span> Your count is saved automatically on this device.</p>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
