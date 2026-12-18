@@ -1,40 +1,21 @@
-const countDisplay = document.querySelector("#count");
-const plusButton = document.querySelector("#plus");
-const minusButton = document.querySelector("#minus");
-const resetButton = document.querySelector("#reset");
-
-const STORAGE_KEY = "tap-counter-count";
-let count = Number.parseInt(localStorage.getItem(STORAGE_KEY) ?? "0", 10);
-if (!Number.isFinite(count)) count = 0;
-
-function render() {
-  countDisplay.textContent = String(count);
-  localStorage.setItem(STORAGE_KEY, String(count));
-}
-
-plusButton.addEventListener("click", () => {
-  count += 1;
-  render();
-});
-
-minusButton.addEventListener("click", () => {
-  count -= 1;
-  render();
-});
-
-resetButton.addEventListener("click", () => {
-  count = 0;
-  render();
-});
-
-render();
-
-// Register offline support. The app still works online if service workers
-// are unavailable (for example, when opened from a non-secure local file).
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js").catch((error) => {
-      console.warn("Service worker registration failed:", error);
-    });
-  });
-}
+const $=s=>document.querySelector(s),S={mode:"high",round:1,score:0,streak:0,bestStreak:0,history:[],games:0,careerRolls:0,bestScore:0,pending:0};
+const key="dice-arena-v1",modes={high:["Beat the target","Reach the target total to win the round and score points.","8+","10 rounds · best score wins"],doubles:["Find matching dice","Roll at least two matching values to win the round.","PAIR","A pair earns 10 bonus points plus your dice total"],risk:["Push your luck","Build an unbanked score. Bank it safely or risk it all.","BANK","Roll a 1 and lose your unbanked points"]};
+function cfg(){return{n:+$("#count").value,s:+$("#sides").value,limit:$("#limit").value==="Unlimited"?Infinity:+$("#limit").value,name:$("#name").value.trim()||"Player 1"}}
+function save(){localStorage.setItem(key,JSON.stringify(S))}
+function load(){try{Object.assign(S,JSON.parse(localStorage.getItem(key)||"{}"))}catch(e){}}
+function render(){ $("#score").textContent=S.score;$("#streak").textContent=S.streak+" 🔥";$("#round").textContent=`${S.round} / ${cfg().limit===Infinity?"∞":cfg().limit}`;$("#roundPill").textContent="ROUND "+S.round;$("#bank").hidden=S.mode!=="risk"||!S.pending;$("#history").innerHTML=S.history.length?S.history.slice(0,12).map(x=>`<div><span>${x.name} · R${x.round}</span><b>${x.values.join(" + ")} = ${x.total} · ${x.note}</b></div>`).join(""):"Your rolls will appear here.";$("#games").textContent=S.games;$("#rolls").textContent=S.careerRolls;$("#best").textContent=S.bestScore;$("#bestStreak").textContent=S.bestStreak;$("#record").textContent=S.games?`${S.bestScore} points · ${S.bestStreak} best streak`:"No records yet"}
+function mode(m){S.mode=m;document.querySelectorAll(".mode").forEach(b=>b.classList.toggle("selected",b.dataset.mode===m));let a=modes[m];$("#modeTitle").textContent=a[0];$("#description").textContent=a[1];$("#target").textContent=a[2];$("#hint").textContent=a[3];$("#result").textContent="Ready when you are.";save();render()}
+function dice(vals){$("#dice").innerHTML=vals.map(v=>`<span>${cfg().s===6?["","⚀","⚁","⚂","⚃","⚄","⚅"][v]:v}</span>`).join("")}
+function record(vals,total,note){S.history.unshift({name:cfg().name,round:S.round,values:vals,total,note});S.history=S.history.slice(0,30);S.careerRolls++}
+function finish(win,points,vals,total,note){S.score+=win?points:0;S.streak=win?S.streak+1:0;S.bestStreak=Math.max(S.bestStreak,S.streak);record(vals,total,note);$("#result").textContent=note+(win?` +${points} points`:"");if(S.round>=cfg().limit){S.games++;S.bestScore=Math.max(S.bestScore,S.score);$("#result").textContent+=` · Game over! Final score ${S.score}.`;$("#roll").textContent="↻ PLAY AGAIN"}else S.round++;save();render()}
+function roll(){if(cfg().limit!==Infinity&&S.round>cfg().limit){newGame();return}let vals=Array.from({length:cfg().n},()=>1+Math.floor(Math.random()*cfg().s)),sum=vals.reduce((a,b)=>a+b,0);dice(vals);
+if(S.mode==="high"){let target=Math.ceil(cfg().n*(cfg().s+1)/2);finish(sum>=target,sum>=target?sum:0,vals,sum,sum>=target?"Target beaten!":"Below target.");}
+else if(S.mode==="doubles"){let pair=vals.some((v,i)=>vals.indexOf(v)!==i);finish(pair,pair?sum+10:0,vals,sum,pair?"Matching dice!":"No match.");}
+else{if(vals.includes(1)){let lost=S.pending;S.pending=0;S.streak=0;record(vals,sum,"BUST −"+lost);$("#result").textContent=`BUST! You lost ${lost} unbanked points.`;S.round++;if(cfg().limit!==Infinity&&S.round>cfg().limit){S.games++;S.bestScore=Math.max(S.bestScore,S.score);$("#result").textContent+=` Final score ${S.score}.`}save();render()}else{S.pending+=sum;S.streak++;S.bestStreak=Math.max(S.bestStreak,S.streak);record(vals,sum,"At risk");$("#result").textContent=`Rolled ${sum}. ${S.pending} points at risk — bank or roll again?`;save();render()}}}
+function bank(){if(!S.pending)return;S.score+=S.pending;$("#result").textContent=`Banked ${S.pending} points!`;S.pending=0;S.round++;if(cfg().limit!==Infinity&&S.round>cfg().limit){S.games++;S.bestScore=Math.max(S.bestScore,S.score);$("#result").textContent+=` Final score ${S.score}.`}save();render()}
+function newGame(){S.round=1;S.score=0;S.streak=0;S.pending=0;S.history=[];$("#roll").textContent="⚄  ROLL DICE";$("#result").textContent="New game. Good luck!";save();render();dice(Array(cfg().n).fill(1))}
+document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>mode(b.dataset.mode));document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));["play","stats","rules"].forEach(x=>$("#"+x).hidden=x!==b.dataset.tab)});
+$("#roll").onclick=roll;$("#bank").onclick=bank;$("#new").onclick=newGame;$("#clear").onclick=()=>{S.history=[];save();render()};$("#sound").onclick=()=>$("#sound").textContent=$("#sound").textContent==="🔊"?"🔇":"🔊";
+$("#resetStats").onclick=()=>{if(confirm("Reset all saved game data?")){localStorage.removeItem(key);location.reload()}};
+["count","sides","limit","name"].forEach(id=>$("#"+id).onchange=newGame);
+load();mode(S.mode);dice(Array(cfg().n).fill(1));render();if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));
